@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>西北大学2026年匹克球院系团体赛</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af',
+                        secondary: '#3b82f6',
+                        accent: '#f59e0b',
+                        success: '#10b981',
+                        danger: '#ef4444',
+                        dark: '#1f2937',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            }
+            .table-fixed-layout {
+                table-layout: fixed;
+            }
+            .big-screen-text {
+                font-size: clamp(1rem, 2vw, 1.5rem);
+            }
+            .control-only {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 顶部导航 -->
+    <nav class="bg-primary text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <i class="fa fa-trophy text-2xl mr-3"></i>
+                    <h1 class="text-xl font-bold">西北大学匹克球院系团体赛</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <span id="lastUpdateTime" class="text-sm opacity-90"></span>
+                    <button id="modeToggleBtn" class="bg-secondary hover:bg-blue-700 px-3 py-1 rounded text-sm transition">
+                        <i class="fa fa-lock mr-1"></i>管理员登录
+                    </button>
+                    <button id="bigScreenBtn" class="bg-accent hover:bg-amber-600 px-3 py-1 rounded text-sm transition">
+                        <i class="fa fa-television mr-1"></i>大屏模式
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- 标签页导航（仅控制模式显示） -->
+        <div id="mainTabsNav" class="mb-6 border-b border-gray-200 hidden">
+            <ul class="flex flex-wrap -mb-px" id="mainTabs">
+                <li class="mr-2">
+                    <button class="tab-btn active inline-block py-4 px-4 text-sm font-medium text-center border-b-2 border-primary text-primary" data-tab="teams">
+                        <i class="fa fa-users mr-2"></i>队伍管理
+                    </button>
+                </li>
+                <li class="mr-2">
+                    <button class="tab-btn inline-block py-4 px-4 text-sm font-medium text-center border-b-2 border-transparent hover:text-gray-600 hover:border-gray-300" data-tab="groups">
+                        <i class="fa fa-th-large mr-2"></i>分组抽签
+                    </button>
+                </li>
+                <li class="mr-2">
+                    <button class="tab-btn inline-block py-4 px-4 text-sm font-medium text-center border-b-2 border-transparent hover:text-gray-600 hover:border-gray-300" data-tab="schedule">
+                        <i class="fa fa-calendar mr-2"></i>赛程安排
+                    </button>
+                </li>
+                <li class="mr-2">
+                    <button class="tab-btn inline-block py-4 px-4 text-sm font-medium text-center border-b-2 border-transparent hover:text-gray-600 hover:border-gray-300" data-tab="scores">
+                        <i class="fa fa-edit mr-2"></i>比分录入
+                    </button>
+                </li>
+                <li class="mr-2">
+                    <button class="tab-btn inline-block py-4 px-4 text-sm font-medium text-center border-b-2 border-transparent hover:text-gray-600 hover:border-gray-300" data-tab="standings">
+                        <i class="fa fa-list-ol mr-2"></i>实时排名
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 查看模式快捷导航 -->
+        <div id="viewerNav" class="mb-6 flex flex-wrap gap-2 justify-center">
+            <button class="viewer-tab-btn active bg-primary text-white px-4 py-2 rounded" data-tab="standings">实时排名</button>
+            <button class="viewer-tab-btn bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded" data-tab="schedule">赛程安排</button>
+            <button class="viewer-tab-btn bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded" data-tab="groups">分组情况</button>
+        </div>
+
+        <!-- 队伍管理页面 -->
+        <div id="teams" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 添加队伍表单 -->
+                <div class="bg-white rounded-lg shadow p-6 card-shadow">
+                    <h2 class="text-lg font-semibold mb-4 text-dark flex items-center">
+                        <i class="fa fa-plus-circle mr-2 text-primary"></i>添加参赛队伍
+                    </h2>
+                    <form id="addTeamForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">院系名称 *</label>
+                            <input type="text" id="teamName" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">组别 *</label>
+                            <select id="teamGroup" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="A">A组（竞技组）</option>
+                                <option value="B">B组（普及组）</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">队伍类型</label>
+                            <select id="teamType" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                                <option value="student">学生代表队</option>
+                                <option value="staff">教职工代表队</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="isSeed" class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded">
+                            <label for="isSeed" class="ml-2 block text-sm text-gray-700">设为种子队</label>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">领队</label>
+                            <input type="text" id="teamLeader" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">指导教师</label>
+                            <input type="text" id="teamCoach" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">运动员（每行1人，4-6人）*</label>
+                            <textarea id="teamPlayers" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" placeholder="张三&#10;李四&#10;王五&#10;赵六" required></textarea>
+                        </div>
+                        <button type="submit" class="w-full bg-primary hover:bg-blue-800 text-white font-medium py-2 px-4 rounded-md transition duration-200">
+                            添加队伍
+                        </button>
+                    </form>
+                </div>
+
+                <!-- 队伍列表 -->
+                <div class="lg:col-span-2 bg-white rounded-lg shadow p-6 card-shadow">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold text-dark flex items-center">
+                            <i class="fa fa-list mr-2 text-primary"></i>参赛队伍列表
+                        </h2>
+                        <div class="flex space-x-2 control-only">
+                            <button id="importSampleBtn" class="bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-sm transition">
+                                <i class="fa fa-magic mr-1"></i>导入示例数据
+                            </button>
+                            <button id="clearAllBtn" class="bg-danger hover:bg-red-600 text-white px-3 py-1 rounded text-sm transition">
+                                <i class="fa fa-trash mr-1"></i>清空所有
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 table-fixed-layout">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-12">#</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">院系名称</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">组别</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-20">种子队</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-20">人数</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teamsTableBody" class="bg-white divide-y divide-gray-200">
+                                <tr class="text-center text-gray-500">
+                                    <td colspan="6" class="px-3 py-8">暂无队伍数据，请添加队伍或导入示例数据</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="mt-4 text-sm text-gray-500">
+                        <p><i class="fa fa-info-circle mr-1"></i> 提示：16支队伍将分为4个小组，每组4队。最多可设置4支种子队，每组1支。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分组抽签页面 -->
+        <div id="groups" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow p-6 card-shadow mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-dark flex items-center">
+                        <i class="fa fa-random mr-2 text-primary"></i>分组抽签
+                    </h2>
+                    <div class="flex space-x-2 control-only">
+                        <button id="drawBtn" class="bg-primary hover:bg-blue-800 text-white px-4 py-2 rounded transition">
+                            <i class="fa fa-refresh mr-1"></i>执行抽签
+                        </button>
+                        <button id="resetGroupsBtn" class="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded transition">
+                            <i class="fa fa-undo mr-1"></i>重置分组
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                    <h3 class="font-medium text-primary mb-2">分组规则说明</h3>
+                    <ul class="text-sm text-gray-700 space-y-1">
+                        <li>• 16支队伍分为4个小组（A、B、C、D），每组4队</li>
+                        <li>• 种子队将均匀分布到各个小组，避免同组</li>
+                        <li>• 其余队伍随机抽签分配到剩余位置</li>
+                        <li>• 小组赛采用单循环赛制，每组前两名晋级淘汰赛</li>
+                    </ul>
+                </div>
+
+                <div id="groupsStatus" class="mb-4 text-center text-gray-500 py-4">
+                    请先添加至少16支队伍，然后点击"执行抽签"按钮进行分组
+                </div>
+            </div>
+
+            <!-- 分组结果展示 -->
+            <div id="groupsResult" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 hidden">
+                <!-- 分组卡片将通过JS动态生成 -->
+            </div>
+        </div>
+
+        <!-- 赛程安排页面 -->
+        <div id="schedule" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow p-6 card-shadow mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold text-dark flex items-center">
+                        <i class="fa fa-calendar-check-o mr-2 text-primary"></i>赛程安排
+                    </h2>
+                    <div class="flex space-x-2 control-only">
+                        <button id="generateScheduleBtn" class="bg-primary hover:bg-blue-800 text-white px-4 py-2 rounded transition">
+                            <i class="fa fa-calendar-plus-o mr-1"></i>生成赛程
+                        </button>
+                        <button id="resetScheduleBtn" class="bg-gray-200 hover:bg-gray-300 px-4 py-2 rounded transition">
+                            <i class="fa fa-undo mr-1"></i>重置赛程
+                        </button>
+                    </div>
+                </div>
+
+                <div id="scheduleStatus" class="text-center text-gray-500 py-4">
+                    请先完成分组抽签，然后点击"生成赛程"按钮生成比赛对阵
+                </div>
+            </div>
+
+            <!-- 小组赛赛程 -->
+            <div id="groupStageSchedule" class="hidden">
+                <h3 class="text-lg font-semibold mb-4 text-dark">第一阶段：小组赛</h3>
+                <div id="groupMatches" class="space-y-6">
+                    <!-- 小组赛赛程将通过JS动态生成 -->
+                </div>
+            </div>
+
+            <!-- 淘汰赛赛程 -->
+            <div id="knockoutStageSchedule" class="hidden mt-8">
+                <h3 class="text-lg font-semibold mb-4 text-dark">第二阶段：淘汰赛</h3>
+                <div id="knockoutMatches" class="space-y-6">
+                    <!-- 淘汰赛赛程将通过JS动态生成 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 比分录入页面 -->
+        <div id="scores" class="tab-content hidden">
+            <div class="bg-white rounded-lg shadow p-6 card-shadow mb-6">
+                <h2 class="text-lg font-semibold text-dark flex items-center mb-4">
+                    <i class="fa fa-pencil-square-o mr-2 text-primary"></i>比分录入
+                </h2>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">筛选比赛</label>
+                    <div class="flex flex-wrap gap-2">
+                        <select id="filterStage" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="all">全部阶段</option>
+                            <option value="group">小组赛</option>
+                            <option value="knockout">淘汰赛</option>
+                        </select>
+                        <select id="filterGroup" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="all">全部小组</option>
+                            <option value="A">A组</option>
+                            <option value="B">B组</option>
+                            <option value="C">C组</option>
+                            <option value="D">D组</option>
+                        </select>
+                        <select id="filterStatus" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="all">全部状态</option>
+                            <option value="pending">未开始</option>
+                            <option value="completed">已完成</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="scoresStatus" class="text-center text-gray-500 py-4">
+                    请先生成赛程，然后在此处录入比赛结果
+                </div>
+
+                <div id="matchesList" class="hidden space-y-4">
+                    <!-- 比赛列表将通过JS动态生成 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 实时排名页面 -->
+        <div id="standings" class="tab-content active">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 小组赛排名 -->
+                <div class="bg-white rounded-lg shadow p-6 card-shadow">
+                    <h2 class="text-lg font-semibold text-dark flex items-center mb-4">
+                        <i class="fa fa-trophy mr-2 text-accent"></i>小组赛排名
+                    </h2>
+                    
+                    <div class="mb-4">
+                        <select id="standingsGroupSelect" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
+                            <option value="A">A组</option>
+                            <option value="B">B组</option>
+                            <option value="C">C组</option>
+                            <option value="D">D组</option>
+                        </select>
+                    </div>
+                    
+                    <div id="groupStandings" class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-12">排名</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">队伍</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-12">胜</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-12">负</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-16">净胜局</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-16">净胜分</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">状态</th>
+                                </tr>
+                            </thead>
+                            <tbody id="groupStandingsBody" class="bg-white divide-y divide-gray-200">
+                                <tr class="text-center text-gray-500">
+                                    <td colspan="7" class="px-3 py-8">暂无排名数据</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div class="mt-4 text-sm text-gray-500">
+                        <p><i class="fa fa-info-circle mr-1"></i> 排名规则：胜场数 → 净胜局数 → 净胜分数</p>
+                    </div>
+                </div>
+
+                <!-- 最终排名 -->
+                <div class="bg-white rounded-lg shadow p-6 card-shadow">
+                    <h2 class="text-lg font-semibold text-dark flex items-center mb-4">
+                        <i class="fa fa-medal mr-2 text-accent"></i>最终排名
+                    </h2>
+                    
+                    <div id="finalStandings" class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-12">名次</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">队伍</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">总得分</th>
+                                    <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">备注</th>
+                                </tr>
+                            </thead>
+                            <tbody id="finalStandingsBody" class="bg-white divide-y divide-gray-200">
+                                <tr class="text-center text-gray-500">
+                                    <td colspan="4" class="px-3 py-8">比赛未结束，暂无最终排名</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录模态框 -->
+    <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
+            <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                <h3 class="text-lg font-semibold text-dark">管理员登录</h3>
+                <button id="closeLoginModalBtn" class="text-gray-400 hover:text-gray-500">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">管理员密码</label>
+                        <input type="password" id="adminPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" required>
+                        <p class="text-sm text-gray-500 mt-1">默认密码：123456</p>
+                    </div>
+                    <button type="submit" class="w-full bg-primary hover:bg-blue-800 text-white font-medium py-2 px-4 rounded-md transition">
+                        登录
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 比分录入模态框 -->
+    <div id="scoreModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl mx-4">
+            <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                <h3 class="text-lg font-semibold text-dark">录入比赛结果</h3>
+                <button id="closeModalBtn" class="text-gray-400 hover:text-gray-500">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <div id="matchInfo" class="mb-6 text-center">
+                    <!-- 比赛信息将通过JS动态生成 -->
+                </div>
+                
+                <form id="scoreForm" class="space-y-6">
+                    <input type="hidden" id="matchId">
+                    
+                    <!-- 男双 -->
+                    <div class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="font-medium text-dark mb-3 text-center">第一场：男双</h4>
+                        <div class="grid grid-cols-3 gap-4 items-center">
+                            <div class="text-right font-medium" id="team1Name">队伍1</div>
+                            <div class="flex justify-center space-x-2">
+                                <input type="number" id="mdTeam1" min="0" max="21" class="w-16 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-primary" required>
+                                <span class="text-xl font-bold">:</span>
+                                <input type="number" id="mdTeam2" min="0" max="21" class="w-16 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-primary" required>
+                            </div>
+                            <div class="text-left font-medium" id="team2Name">队伍2</div>
+                        </div>
+                    </div>
+                    
+                    <!-- 混双 -->
+                    <div class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="font-medium text-dark mb-3 text-center">第二场：混双</h4>
+                        <div class="grid grid-cols-3 gap-4 items-center">
+                            <div class="text-right font-medium" id="team1Name2">队伍1</div>
+                            <div class="flex justify-center space-x-2">
+                                <input type="number" id="hdTeam1" min="0" max="21" class="w-16 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-primary" required>
+                                <span class="text-xl font-bold">:</span>
+                                <input type="number" id="hdTeam2" min="0" max="21" class="w-16 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-primary" required>
+                            </div>
+                            <div class="text-left font-medium" id="team2Name2">队伍2</div>
+                        </div>
+                    </div>
+                    
+                    <!-- 女双 -->
+                    <div class="border border-gray-200 rounded-lg p-4">
+                        <h4 class="font-medium text-dark mb-3 text-center">第三场：女双</h4>
+                        <div class="grid grid-cols-3 gap-4 items-center">
+                            <div class="text-right font-medium" id="team1Name3">队伍1</div>
+                            <div class="flex justify-center space-x-2">
+                                <input type="number" id="fdTeam1" min="0" max="21" class="w-16 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-primary" required>
+                                <span class="text-xl font-bold">:</span>
+                                <input type="number" id="fdTeam2" min="0" max="21" class="w-16 px-3 py-2 border border-gray-300 rounded-md text-center focus:outline-none focus:ring-2 focus:ring-primary" required>
+                            </div>
+                            <div class="text-left font-medium" id="team2Name3">队伍2</div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-end space-x-3 pt-4">
+                        <button type="button" id="cancelScoreBtn" class="px-4 py-2 border border-gray-300 rounded-md hover:bg-gray-50 transition">
+                            取消
+                        </button>
+                        <button type="submit" class="px-4 py-2 bg-primary hover:bg-blue-800 text-white rounded-md transition">
+                            保存结果
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部 -->
+    <footer class="bg-dark text-white py-4 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-sm">
+            <p>西北大学匹克球协会 © 2026 | 技术支持：西北大学匹克球协会</p>
+        </div>
+    </footer>
+
+    <script>
+        // ====================== 配置区域（已预配置你的Supabase） ======================
+        const SUPABASE_URL = "https://hbdjbbxirjyienfepygu.supabase.co";
+        // 👇 请替换成你Supabase里完整的Publishable key（sb_publishable_开头的一长串）
+        const SUPABASE_KEY = "sb_publishable_V3MpIfUKi8HW3C0yJ7DF9w_D_fIY_";
+        const ADMIN_PASSWORD = "123456"; // 可修改管理员密码
+        // ==========================================================================
+
+        // 初始化Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // 全局数据存储
+        let tournamentData = {
+            teams: [],
+            groups: {},
+            matches: [],
+            standings: {
+                group: {},
+                final: []
+            },
+            lastUpdate: new Date().toISOString()
+        };
+
+        // 系统模式
+        let isAdmin = false;
+        let isBigScreen = false;
+        let dataSubscription = null;
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeTabs();
+            initializeEventListeners();
+            initializeDataListener();
+            // 强制默认进入查看模式
+            switchToViewerMode();
+        });
+
+        // 初始化数据监听器（实时同步云端数据）
+        function initializeDataListener() {
+            // 实时监听数据变化
+            dataSubscription = supabase
+                .channel('tournament-changes')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'tournament' }, (payload) => {
+                    if (payload.new) {
+                        tournamentData = payload.new;
+                        renderAllPages();
+                        updateLastUpdateTime();
+                    }
+                })
+                .subscribe();
+
+            // 首次加载数据
+            loadDataFromCloud();
+        }
+
+        // 从云端加载数据
+        async function loadDataFromCloud() {
+            const { data, error } = await supabase
+                .from('tournament')
+                .select('*')
+                .eq('id', 'main')
+                .single();
+
+            if (data && !error) {
+                tournamentData = data;
+                renderAllPages();
+                updateLastUpdateTime();
+            } else {
+                // 数据库为空，初始化默认数据
+                saveDataToCloud();
+            }
+        }
+
+        // 保存数据到云端
+        async function saveDataToCloud() {
+            tournamentData.lastUpdate = new Date().toISOString();
+            await supabase
+                .from('tournament')
+                .update(tournamentData)
+                .eq('id', 'main');
+        }
+
+        // 更新最后更新时间
+        function updateLastUpdateTime() {
+            if (tournamentData.lastUpdate) {
+                const lastUpdate = new Date(tournamentData.lastUpdate);
+                const timeStr = lastUpdate.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                document.getElementById('lastUpdateTime').textContent = `最后更新：${timeStr}`;
+            }
+        }
+
+        // 初始化标签页
+        function initializeTabs() {
+            // 控制模式标签页
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tabId = btn.getAttribute('data-tab');
+                    showTab(tabId);
+                });
+            });
+
+            // 查看模式标签页
+            const viewerTabBtns = document.querySelectorAll('.viewer-tab-btn');
+            viewerTabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tabId = btn.getAttribute('data-tab');
+                    showTab(tabId);
+                    
+                    // 更新查看模式标签页状态
+                    viewerTabBtns.forEach(b => {
+                        b.classList.remove('active', 'bg-primary', 'text-white');
+                        b.classList.add('bg-gray-200', 'hover:bg-gray-300');
+                    });
+                    btn.classList.add('active', 'bg-primary', 'text-white');
+                    btn.classList.remove('bg-gray-200', 'hover:bg-gray-300');
+                });
+            });
+        }
+
+        // 显示指定标签页
+        function showTab(tabId) {
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            
+            // 移除所有活动状态
+            tabBtns.forEach(b => {
+                b.classList.remove('active', 'border-primary', 'text-primary');
+                b.classList.add('border-transparent', 'hover:text-gray-600', 'hover:border-gray-300');
+            });
+            
+            tabContents.forEach(content => {
+                content.classList.add('hidden');
+                content.classList.remove('active');
+            });
+
+            // 设置当前活动标签
+            const activeTabBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+            if (activeTabBtn) {
+                activeTabBtn.classList.add('active', 'border-primary', 'text-primary');
+                activeTabBtn.classList.remove('border-transparent', 'hover:text-gray-600', 'hover:border-gray-300');
+            }
+            
+            document.getElementById(tabId).classList.remove('hidden');
+            document.getElementById(tabId).classList.add('active');
+
+            // 切换到排名页面时更新排名
+            if (tabId === 'standings') {
+                updateStandings();
+            }
+        }
+
+        // 初始化事件监听器
+        function initializeEventListeners() {
+            // 添加队伍表单
+            document.getElementById('addTeamForm').addEventListener('submit', addTeam);
+            
+            // 导入示例数据
+            document.getElementById('importSampleBtn').addEventListener('click', importSampleData);
+            
+            // 清空所有数据
+            document.getElementById('clearAllBtn').addEventListener('click', clearAllData);
+            
+            // 抽签按钮
+            document.getElementById('drawBtn').addEventListener('click', performDraw);
+            
+            // 重置分组
+            document.getElementById('resetGroupsBtn').addEventListener('click', resetGroups);
+            
+            // 生成赛程
+            document.getElementById('generateScheduleBtn').addEventListener('click', generateSchedule);
+            
+            // 重置赛程
+            document.getElementById('resetScheduleBtn').addEventListener('click', resetSchedule);
+            
+            // 筛选器变化
+            document.getElementById('filterStage').addEventListener('change', filterMatches);
+            document.getElementById('filterGroup').addEventListener('change', filterMatches);
+            document.getElementById('filterStatus').addEventListener('change', filterMatches);
+            
+            // 排名小组选择
+            document.getElementById('standingsGroupSelect').addEventListener('change', updateGroupStandings);
+            
+            // 比分模态框
+            document.getElementById('closeModalBtn').addEventListener('click', closeScoreModal);
+            document.getElementById('cancelScoreBtn').addEventListener('click', closeScoreModal);
+            document.getElementById('scoreForm').addEventListener('submit', saveMatchScore);
+            
+            // 登录相关
+            document.getElementById('modeToggleBtn').addEventListener('click', openLoginModal);
+            document.getElementById('closeLoginModalBtn').addEventListener('click', closeLoginModal);
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            
+            // 大屏模式按钮
+            document.getElementById('bigScreenBtn').addEventListener('click', toggleBigScreen);
+        }
+
+        // 打开登录模态框
+        function openLoginModal() {
+            if (isAdmin) {
+                // 已经是管理员，点击则退出
+                isAdmin = false;
+                switchToViewerMode();
+                document.getElementById('modeToggleBtn').innerHTML = '<i class="fa fa-lock mr-1"></i>管理员登录';
+            } else {
+                document.getElementById('loginModal').classList.remove('hidden');
+            }
+        }
+
+        // 关闭登录模态框
+        function closeLoginModal() {
+            document.getElementById('loginModal').classList.add('hidden');
+            document.getElementById('loginForm').reset();
+        }
+
+        // 处理登录
+        function handleLogin(e) {
+            e.preventDefault();
+            const password = document.getElementById('adminPassword').value;
+            
+            if (password === ADMIN_PASSWORD) {
+                isAdmin = true;
+                switchToControlMode();
+                closeLoginModal();
+                document.getElementById('modeToggleBtn').innerHTML = '<i class="fa fa-unlock mr-1"></i>退出登录';
+                alert('登录成功！您现在可以管理赛事了。');
+            } else {
+                alert('密码错误，请重试');
+            }
+        }
+
+        // 切换到控制模式
+        function switchToControlMode() {
+            document.getElementById('mainTabsNav').classList.remove('hidden');
+            document.getElementById('viewerNav').classList.add('hidden');
+            
+            // 显示所有控制元素
+            document.querySelectorAll('.control-only').forEach(el => {
+                el.classList.remove('hidden');
+            });
+            
+            // 重新渲染所有页面
+            renderAllPages();
+        }
+
+        // 切换到查看模式
+        function switchToViewerMode() {
+            document.getElementById('mainTabsNav').classList.add('hidden');
+            document.getElementById('viewerNav').classList.remove('hidden');
+            
+            // 隐藏所有控制元素
+            document.querySelectorAll('.control-only').forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            // 默认显示排名页面
+            showTab('standings');
+        }
+
+        // 切换大屏模式
+        function toggleBigScreen() {
+            isBigScreen = !isBigScreen;
+            
+            if (isBigScreen) {
+                document.body.classList.add('big-screen-text');
+                document.getElementById('bigScreenBtn').innerHTML = '<i class="fa fa-compress mr-1"></i>退出大屏';
+            } else {
+                document.body.classList.remove('big-screen-text');
+                document.getElementById('bigScreenBtn').innerHTML = '<i class="fa fa-television mr-1"></i>大屏模式';
+            }
+        }
+
+        // 添加队伍
+        async function addTeam(e) {
+            e.preventDefault();
+            
+            if (!isAdmin) return;
+            
+            const name = document.getElementById('teamName').value.trim();
+            const group = document.getElementById('teamGroup').value;
+            const type = document.getElementById('teamType').value;
+            const isSeed = document.getElementById('isSeed').checked;
+            const leader = document.getElementById('teamLeader').value.trim();
+            const coach = document.getElementById('teamCoach').value.trim();
+            const playersText = document.getElementById('teamPlayers').value.trim();
+            
+            if (!name || !playersText) {
+                alert('请填写院系名称和运动员名单');
+                return;
+            }
+            
+            const players = playersText.split('\n').filter(p => p.trim() !== '');
+            if (players.length < 4 || players.length > 6) {
+                alert('运动员人数必须在4-6人之间');
+                return;
+            }
+            
+            // 检查种子队数量
+            if (isSeed) {
+                const seedCount = tournamentData.teams.filter(t => t.isSeed).length;
+                if (seedCount >= 4) {
+                    alert('最多只能设置4支种子队');
+                    document.getElementById('isSeed').checked = false;
+                    return;
+                }
+            }
+            
+            const team = {
+                id: Date.now().toString(),
+                name,
+                group,
+                type,
+                isSeed,
+                leader,
+                coach,
+                players,
+                stats: {
+                    wins: 0,
+                    losses: 0,
+                    setsWon: 0,
+                    setsLost: 0,
+                    pointsWon: 0,
+                    pointsLost: 0
+                }
+            };
+            
+            tournamentData.teams.push(team);
+            await saveDataToCloud();
+            
+            // 重置表单
+            document.getElementById('addTeamForm').reset();
+        }
+
+        // 渲染队伍表格
+        function renderTeamsTable() {
+            const tbody = document.getElementById('teamsTableBody');
+            
+            if (tournamentData.teams.length === 0) {
+                tbody.innerHTML = `
+                    <tr class="text-center text-gray-500">
+                        <td colspan="6" class="px-3 py-8">暂无队伍数据，请添加队伍或导入示例数据</td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = tournamentData.teams.map((team, index) => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-500">${index + 1}</td>
+                    <td class="px-3 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${team.name}</td>
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-500">${team.group}组</td>
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-500">
+                        ${team.isSeed ? '<span class="text-accent font-medium">是</span>' : '否'}
+                    </td>
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-500">${team.players.length}人</td>
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-center">
+                        ${isAdmin ? 
+                            `<button onclick="deleteTeam('${team.id}')" class="text-danger hover:text-red-700">
+                                <i class="fa fa-trash"></i>
+                            </button>` : 
+                            '-'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 删除队伍
+        async function deleteTeam(teamId) {
+            if (!isAdmin) return;
+            
+            if (confirm('确定要删除这支队伍吗？这将同时删除所有相关的比赛和排名数据。')) {
+                // 1. 从队伍列表中删除
+                tournamentData.teams = tournamentData.teams.filter(t => t.id !== teamId);
+                
+                // 2. 从所有分组中删除
+                Object.keys(tournamentData.groups).forEach(groupName => {
+                    tournamentData.groups[groupName] = tournamentData.groups[groupName].filter(t => t.id !== teamId);
+                });
+                
+                // 3. 删除所有涉及该队伍的比赛
+                tournamentData.matches = tournamentData.matches.filter(m => 
+                    !(m.team1 && m.team1.id === teamId) && !(m.team2 && m.team2.id === teamId)
+                );
+                
+                // 4. 重置所有队伍的统计数据
+                tournamentData.teams.forEach(team => {
+                    team.stats = {
+                        wins: 0,
+                        losses: 0,
+                        setsWon: 0,
+                        setsLost: 0,
+                        pointsWon: 0,
+                        pointsLost: 0
+                    };
+                });
+                
+                // 5. 重新计算已完成比赛的统计数据
+                tournamentData.matches.filter(m => m.status === 'completed' && m.stage === 'group').forEach(match => {
+                    updateTeamStats(match);
+                });
+                
+                // 6. 清空排名数据
+                tournamentData.standings = { group: {}, final: [] };
+                
+                await saveDataToCloud();
+                alert('队伍已成功删除，所有相关数据已更新。');
+            }
+        }
+
+        // 导入示例数据
+        async function importSampleData() {
+            if (!isAdmin) return;
+            
+            if (tournamentData.teams.length > 0 && !confirm('导入示例数据将覆盖现有队伍数据，确定继续吗？')) {
+                return;
+            }
+            
+            const sampleTeams = [
+                { name: "文学院", group: "A", type: "student", isSeed: true, leader: "张三", coach: "李老师", players: ["王1", "王2", "王3", "王4", "王5"] },
+                { name: "历史学院", group: "A", type: "student", isSeed: false, leader: "李四", coach: "王老师", players: ["李1", "李2", "李3", "李4"] },
+                { name: "哲学学院", group: "A", type: "student", isSeed: false, leader: "王五", coach: "张老师", players: ["张1", "张2", "张3", "张4", "张5", "张6"] },
+                { name: "经济管理学院", group: "A", type: "student", isSeed: true, leader: "赵六", coach: "刘老师", players: ["刘1", "刘2", "刘3", "刘4"] },
+                { name: "法学院", group: "A", type: "student", isSeed: false, leader: "孙七", coach: "陈老师", players: ["陈1", "陈2", "陈3", "陈4", "陈5"] },
+                { name: "外国语学院", group: "A", type: "student", isSeed: false, leader: "周八", coach: "杨老师", players: ["杨1", "杨2", "杨3", "杨4"] },
+                { name: "新闻传播学院", group: "A", type: "student", isSeed: true, leader: "吴九", coach: "黄老师", players: ["黄1", "黄2", "黄3", "黄4", "黄5", "黄6"] },
+                { name: "艺术学院", group: "A", type: "student", isSeed: false, leader: "郑十", coach: "赵老师", players: ["赵1", "赵2", "赵3", "赵4"] },
+                { name: "数学学院", group: "A", type: "student", isSeed: false, leader: "钱十一", coach: "周老师", players: ["周1", "周2", "周3", "周4", "周5"] },
+                { name: "物理学院", group: "A", type: "student", isSeed: false, leader: "孙十二", coach: "吴老师", players: ["吴1", "吴2", "吴3", "吴4"] },
+                { name: "化学与材料科学学院", group: "A", type: "student", isSeed: true, leader: "李十三", coach: "郑老师", players: ["郑1", "郑2", "郑3", "郑4", "郑5", "郑6"] },
+                { name: "生命科学学院", group: "A", type: "student", isSeed: false, leader: "王十四", coach: "钱老师", players: ["钱1", "钱2", "钱3", "钱4"] },
+                { name: "地质学系", group: "A", type: "student", isSeed: false, leader: "张十五", coach: "孙老师", players: ["孙1", "孙2", "孙3", "孙4", "孙5"] },
+                { name: "城市与环境学院", group: "A", type: "student", isSeed: false, leader: "刘十六", coach: "李老师", players: ["李1", "李2", "李3", "李4"] },
+                { name: "信息科学与技术学院", group: "A", type: "student", isSeed: false, leader: "陈十七", coach: "王老师", players: ["王1", "王2", "王3", "王4", "王5", "王6"] },
+                { name: "软件学院", group: "A", type: "student", isSeed: false, leader: "杨十八", coach: "张老师", players: ["张1", "张2", "张3", "张4"] }
+            ];
+            
+            tournamentData.teams = sampleTeams.map((team, index) => ({
+                id: `sample-${index}`,
+                ...team,
+                stats: {
+                    wins: 0,
+                    losses: 0,
+                    setsWon: 0,
+                    setsLost: 0,
+                    pointsWon: 0,
+                    pointsLost: 0
+                }
+            }));
+            
+            await saveDataToCloud();
+            alert('示例数据导入成功！共导入16支队伍，其中4支种子队。');
+        }
+
+        // 清空所有数据
+        async function clearAllData() {
+            if (!isAdmin) return;
+            
+            if (confirm('确定要清空所有数据吗？此操作不可恢复！')) {
+                tournamentData = {
+                    teams: [],
+                    groups: {},
+                    matches: [],
+                    standings: {
+                        group: {},
+                        final: []
+                    },
+                    lastUpdate: new Date().toISOString()
+                };
+                await saveDataToCloud();
+                alert('所有数据已清空。');
+            }
+        }
+
+        // 渲染所有页面
+        function renderAllPages() {
+            renderTeamsTable();
+            
+            if (Object.keys(tournamentData.groups).length > 0) {
+                renderGroupsResult();
+                document.getElementById('groupsStatus').classList.add('hidden');
+                document.getElementById('groupsResult').classList.remove('hidden');
+            } else {
+                document.getElementById('groupsStatus').classList.remove('hidden');
+                document.getElementById('groupsResult').classList.add('hidden');
+            }
+            
+            if (tournamentData.matches.length > 0) {
+                renderSchedule();
+                renderMatchesList();
+                document.getElementById('scheduleStatus').classList.add('hidden');
+                document.getElementById('groupStageSchedule').classList.remove('hidden');
+                document.getElementById('knockoutStageSchedule').classList.remove('hidden');
+                document.getElementById('scoresStatus').classList.add('hidden');
+                document.getElementById('matchesList').classList.remove('hidden');
+            } else {
+                document.getElementById('scheduleStatus').classList.remove('hidden');
+                document.getElementById('groupStageSchedule').classList.add('hidden');
+                document.getElementById('knockoutStageSchedule').classList.add('hidden');
+                document.getElementById('scoresStatus').classList.remove('hidden');
+                document.getElementById('matchesList').classList.add('hidden');
+            }
+            
+            updateStandings();
+        }
+
+        // 执行抽签
+        async function performDraw() {
+            if (!isAdmin) return;
+            
+            if (tournamentData.teams.length < 16) {
+                alert('至少需要16支队伍才能进行抽签');
+                return;
+            }
+            
+            // 分离种子队和非种子队
+            const seedTeams = tournamentData.teams.filter(t => t.isSeed);
+            const nonSeedTeams = tournamentData.teams.filter(t => !t.is
